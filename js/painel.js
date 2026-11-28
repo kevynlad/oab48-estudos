@@ -12,7 +12,13 @@
   var dataSel;
   var crono;
 
-  function isoHoje() { return new Date().toISOString().slice(0, 10); }
+  /* data local (não UTC): às 21h+ no Brasil o toISOString() já devolve amanhã */
+  function isoHoje() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+    var b = String(d.getDate()); if (b.length < 2) b = "0" + b;
+    return d.getFullYear() + "-" + m + "-" + b;
+  }
 
   function clamp(d) {
     if (d < "2026-11-30") return "2026-11-30";
