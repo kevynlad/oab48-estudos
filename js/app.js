@@ -180,12 +180,35 @@
     bind();
   }
 
+  /* data local no formato AAAA-MM-DD */
+  function dataLocal() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+    var b = String(d.getDate()); if (b.length < 2) b = "0" + b;
+    return d.getFullYear() + "-" + m + "-" + b;
+  }
+
+  /* mantém a página coerente com o calendário: se o dia virar com a aba
+     aberta (ou o notebook dormindo), o painel e a contagem regressiva
+     são redesenhados sozinhos */
+  function vigiarData() {
+    var ultima = dataLocal();
+    function checar() {
+      var agora = dataLocal();
+      if (agora !== ultima) { ultima = agora; route(); }
+    }
+    setInterval(checar, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) checar(); });
+    window.addEventListener("focus", checar);
+  }
+
   function init() {
     /* pré-gera os containers */
     var main = document.getElementById("view");
     main.innerHTML = VIEWS.map(function (v) { return '<div class="view" id="' + v.id + '-root"' + (v.id === "painel" ? '' : ' hidden') + '></div>'; }).join("");
     window.addEventListener("hashchange", route);
     route();
+    vigiarData();
   }
 
   global.OAB_App = { init: init, route: route, go: function (id) { location.hash = "#/" + id; } };
