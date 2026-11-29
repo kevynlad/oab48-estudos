@@ -87,14 +87,15 @@
 
     h += '<div class="grid-2">';
 
-    h += '<div class="card"><h4>Horários dos turnos</h4><p class="muted small">A estrutura da rotina é fixa (manhã 3h–3h30, tarde 3h, noite 2h). Abaixo você informa o horário de início real de cada turno.</p>';
+    h += '<div class="card"><h4>Horários dos turnos</h4><p class="muted small">A <strong>estrutura</strong> da rotina é fixa (3 turnos, dias e disciplinas). Aqui você define o <strong>horário de início</strong> e a <strong>duração</strong> de cada turno — o Painel passa a mostrar a janela real (ex.: 07:00–10:00), a carga do dia e avisa se ela ficar fora da meta de 8h–8h30.</p>';
     ["manha", "tarde", "noite"].forEach(function (t) {
       var rot = { manha: "Manhã", tarde: "Tarde", noite: "Noite" }[t];
       h += '<div class="field"><label>' + rot + '</label>';
       h += '<input type="time" data-hor="' + t + '.inicio" value="' + esc(hor[t].inicio) + '">';
-      h += '<input type="text" data-hor="' + t + '.duracao" value="' + esc(hor[t].duracao) + '" placeholder="duração">';
+      h += '<input type="text" data-hor="' + t + '.duracao" value="' + esc(hor[t].duracao) + '" placeholder="ex.: 3h00" title="Aceita 3h00, 3h30, 2h30, 180min ou 3,5h">';
       h += '</div>';
     });
+    h += '<div id="cfg-total" class="alert" style="margin-top:4px"></div>';
     h += '</div>';
 
     h += '<div class="card"><h4>Escopo e backup</h4>';
@@ -126,14 +127,44 @@
       if (!root) return;
       if (atual === "config") {
         root.innerHTML = config();
+
+        /* total diário ao vivo + validação das durações */
+        function pintarTotal() {
+          var box = root.querySelector("#cfg-total");
+          if (!box) return;
+          var hh = S.horarios(), total = 0, invalido = [];
+          ["manha", "tarde", "noite"].forEach(function (k) {
+            var m = S.duracaoMin(hh[k].duracao);
+            if (m == null) { if (String(hh[k].duracao || "").trim()) invalido.push(hh[k].duracao); }
+            else total += m;
+          });
+          box.className = "alert";
+          if (invalido.length) {
+            box.className += " alert-atencao";
+            box.innerHTML = '<strong>Não entendi a duração:</strong> ' + esc(invalido.join(", ")) +
+              '. Use o formato <code>3h00</code>, <code>3h30</code>, <code>180min</code> ou <code>3,5h</code>.';
+          } else if (total < 480) {
+            box.className += " alert-atencao";
+            box.innerHTML = '<strong>Total do dia: ' + esc(S.fmtDur(total)) + '</strong> — abaixo da meta de 8h–8h30. O Painel vai sinalizar.';
+          } else if (total > 510) {
+            box.className += " alert-atencao";
+            box.innerHTML = '<strong>Total do dia: ' + esc(S.fmtDur(total)) + '</strong> — acima da meta de 8h–8h30 (risco de desgaste).';
+          } else {
+            box.className += " alert-info";
+            box.innerHTML = '<strong>Total do dia: ' + esc(S.fmtDur(total)) + '</strong> ✓ dentro da meta de 8h–8h30.';
+          }
+        }
+
         root.querySelectorAll("[data-hor]").forEach(function (i) {
           i.addEventListener("change", function () {
             var hor = S.horarios();
             var p = i.getAttribute("data-hor").split(".");
             hor[p[0]][p[1]] = i.value;
             S.setHorarios(hor);
+            pintarTotal();
           });
         });
+        pintarTotal();
         var e = root.querySelector("#cfg-etica");
         if (e) e.addEventListener("change", function () { var p = S.perfil(); p.etica = e.checked; S.setPerfil(p); });
         var x = root.querySelector("#cfg-export");
