@@ -90,10 +90,23 @@
     h += '<div class="card"><h4>Horários dos turnos</h4><p class="muted small">A <strong>estrutura</strong> da rotina é fixa (3 turnos, dias e disciplinas). Aqui você define o <strong>horário de início</strong> e a <strong>duração</strong> de cada turno — o Painel passa a mostrar a janela real (ex.: 07:00–10:00), a carga do dia e avisa se ela ficar fora da meta de 8h–8h30.</p>';
     ["manha", "tarde", "noite"].forEach(function (t) {
       var rot = { manha: "Manhã", tarde: "Tarde", noite: "Noite" }[t];
+      var min = S.duracaoMin(hor[t].duracao);
+      if (min == null) { min = 180; hor[t].duracao = "3h00"; S.setHorarios(hor); }
+      var hh = Math.floor(min / 60), mm = min % 60;
+      var mins = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+      if (mins.indexOf(mm) < 0) mins.push(mm);
+      mins.sort(function (a, b) { return a - b; });
+
       h += '<div class="field"><label>' + rot + '</label>';
       h += '<input type="time" data-hor="' + t + '.inicio" value="' + esc(hor[t].inicio) + '">';
-      h += '<input type="text" data-hor="' + t + '.duracao" value="' + esc(hor[t].duracao) + '" placeholder="ex.: 3h00" title="Aceita 3h00, 3h30, 2h30, 180min ou 3,5h">';
-      h += '</div>';
+      h += '<div class="dur">';
+      h += '<select data-dur="' + t + '.h" aria-label="Duração da ' + rot + ' — horas">';
+      for (var i = 0; i <= 8; i++) h += '<option value="' + i + '"' + (i === hh ? ' selected' : '') + '>' + i + '</option>';
+      h += '</select><span class="un">h</span>';
+      h += '<select data-dur="' + t + '.m" aria-label="Duração da ' + rot + ' — minutos">';
+      mins.forEach(function (v) { h += '<option value="' + v + '"' + (v === mm ? ' selected' : '') + '>' + (v < 10 ? '0' + v : v) + '</option>'; });
+      h += '</select><span class="un">min</span>';
+      h += '</div></div>';
     });
     h += '<div id="cfg-total" class="alert" style="margin-top:4px"></div>';
     h += '</div>';
@@ -160,6 +173,22 @@
             var hor = S.horarios();
             var p = i.getAttribute("data-hor").split(".");
             hor[p[0]][p[1]] = i.value;
+            S.setHorarios(hor);
+            pintarTotal();
+          });
+        });
+
+        /* duração por seletores (horas + minutos) — impede valor inválido */
+        root.querySelectorAll("[data-dur]").forEach(function (s) {
+          s.addEventListener("change", function () {
+            var tipo = s.getAttribute("data-dur").split(".")[0];
+            var hs = root.querySelector('[data-dur="' + tipo + '.h"]');
+            var ms = root.querySelector('[data-dur="' + tipo + '.m"]');
+            if (!hs || !ms) return;
+            var hh = parseInt(hs.value, 10) || 0;
+            var mm = parseInt(ms.value, 10) || 0;
+            var hor = S.horarios();
+            hor[tipo].duracao = hh + "h" + (mm < 10 ? "0" + mm : mm);
             S.setHorarios(hor);
             pintarTotal();
           });
