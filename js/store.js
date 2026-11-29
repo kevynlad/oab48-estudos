@@ -103,6 +103,29 @@
   function horarios() { return get("config.horarios", HORARIOS_PADRAO) || HORARIOS_PADRAO; }
   function setHorarios(h) { set("config.horarios", h); }
 
+  /* ---------------- duração dos turnos ---------------- */
+  /* aceita "3h00", "3h", "3h30", "2h30", "180min", "3,5h" ou número puro
+     (<=12 é lido como horas, >12 como minutos). null se não entender. */
+  function duracaoMin(s) {
+    if (s == null) return null;
+    var t = String(s).trim().toLowerCase().replace(/\s+/g, "");
+    if (!t) return null;
+    var m;
+    if ((m = t.match(/^(\d{1,2})h(\d{1,2})?$/))) return (+m[1]) * 60 + (m[2] ? +m[2] : 0);
+    if ((m = t.match(/^(\d{1,2})[,.](\d{1,2})h$/))) return (+m[1]) * 60 + Math.round((+("0." + m[2])) * 60);
+    if ((m = t.match(/^(\d{1,3})min$/))) return +m[1];
+    if ((m = t.match(/^(\d{1,3})$/))) { var n = +m[1]; return n <= 12 ? n * 60 : n; }
+    return null;
+  }
+
+  /* minutos -> "8h00" / "8h30" / "45min" */
+  function fmtDur(min) {
+    if (min == null || isNaN(min)) return "—";
+    var h = Math.floor(min / 60), m = min % 60;
+    if (h === 0) return m + "min";
+    return h + "h" + (m < 10 ? "0" + m : String(m));
+  }
+
   function perfil() {
     return get("config.perfil", { etica: false, inicio: "2026-11-30" }) || { etica: false, inicio: "2026-11-30" };
   }
@@ -136,6 +159,7 @@
     get: get, set: set, remove: remove, keys: keys, hasLocalStorage: HAS_LS,
     progresso: progresso, setCheck: setCheck, resumoDia: resumoDia, resumoPeriodo: resumoPeriodo,
     horarios: horarios, setHorarios: setHorarios, HORARIOS_PADRAO: HORARIOS_PADRAO,
+    duracaoMin: duracaoMin, fmtDur: fmtDur,
     perfil: perfil, setPerfil: setPerfil,
     exportar: exportar, importar: importar, baixarBackup: baixarBackup
   };
