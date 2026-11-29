@@ -57,6 +57,22 @@
     var resGeral = S.resumoPeriodo(crono, "2026-11-30", "2027-01-09");
     var hor = S.horarios();
 
+    /* durações configuradas pelo usuário (null se não interpretadas) */
+    var usaCfg = dia.tipo === "estudo" || dia.tipo === "reduzido";
+    var cfgDur = {};
+    ["manha", "tarde", "noite"].forEach(function (k) { cfgDur[k] = S.duracaoMin(hor[k] ? hor[k].duracao : null); });
+
+    /* carga do dia: turnos seguem a duração configurada; simulado/prova usam a planejada */
+    var cargaDia = 0;
+    (dia.turnos || []).forEach(function (t) {
+      cargaDia += (usaCfg && cfgDur[t.id] != null) ? cfgDur[t.id] : (t.duracaoMin || 0);
+    });
+    var cargaTxt = (dia.turnos && dia.turnos.length) ? S.fmtDur(cargaDia) : "—";
+    var cargaSub = dia.tipo === "estudo" ? "meta 8h–8h30 da spec"
+      : dia.tipo === "simulado" ? "prova 5h + correção"
+      : dia.tipo === "reduzido" ? "jornada reduzida"
+      : dia.tipo === "pausa" ? "folga programada" : "dia da prova";
+
     var isPausa = dia.tipo === "pausa" || dia.tipo === "prova";
     var alerta = "";
 
@@ -70,6 +86,15 @@
       alerta = '<div class="alert alert-prova"><strong>Dia da Prova — 48º EOU.</strong> ' + esc(dia.obs) + '</div>';
     } else {
       alerta = '<div class="alert alert-info"><strong>' + esc(semana ? semana.fase : '') + '</strong> ' + esc(semana ? semana.nota : '') + '</div>';
+    }
+
+    /* alerta de carga: só em dia de estudo (pausas/reduzidos/simulados têm lógica própria) */
+    var alertaCfg = "";
+    if (dia.tipo === "estudo" && (cargaDia < 480 || cargaDia > 510)) {
+      alertaCfg = '<div class="alert alert-atencao"><strong>Carga fora da meta.</strong> ' +
+        'Sua configuração totaliza <strong>' + esc(S.fmtDur(cargaDia)) + '</strong> por dia — ' +
+        (cargaDia < 480 ? 'abaixo' : 'acima') + ' da faixa de 8h a 8h30 líquidas prevista na especificação. ' +
+        'Ajuste em <a href="#/config">Configurações</a>.</div>';
     }
 
     var html = "";
@@ -90,6 +115,7 @@
     html += '<div class="hero-stats">';
     html += stat('Cumprimento da semana', resSemana ? resSemana.pct + '%' : '—', resSemana ? resSemana.feitos + ' de ' + resSemana.total + ' itens' : 'fora do ciclo');
     html += stat('Cumprimento do ciclo', resGeral.pct + '%', resGeral.diasCumpridos + ' de ' + resGeral.diasComMeta + ' dias fechados');
+    html += stat('Carga do dia', cargaTxt, cargaSub);
     html += stat('Hoje', hojeISO.split("-").reverse().slice(0, 2).join("/") + '/' + hojeISO.slice(0, 4), hojeISO >= "2027-01-10" ? 'prova encerrada' : 'em curso');
     html += '</div>';
     html += '</div>';
@@ -116,6 +142,7 @@
     html += '</div>';
 
     html += alerta;
+    html += alertaCfg;
 
     /* ---------- turnos ---------- */
     if (!dia.turnos || !dia.turnos.length) {
@@ -129,12 +156,16 @@
           : (t.id === "tarde" || t.rotulo.indexOf("Correção") === 0 || t.rotulo.indexOf("Manhã/Tarde") === 0) ? hor.tarde
           : hor.noite;
         var feitos = (t.atividades || []).filter(function (_, i) { return p[t.id + ":" + i]; }).length;
+        var dur = (horas && usaCfg) ? cfgDur[t.id] : null;
 
         html += '<section class="turno" data-turno="' + t.id + '">';
         html += '<header class="turno-head">';
         html += '<div><span class="turno-rotulo">' + esc(t.rotulo) + '</span><h3>' + esc(t.titulo) + '</h3></div>';
-        html += '<div class="turno-meta"><span class="chip chip-hora">' + esc(t.hora) + '</span>';
-        if (horas && t.tipo !== "pausa") html += '<span class="chip chip-ghost">início ' + horas.inicio + '</span>';
+        html += '<div class="turno-meta">';
+        if (dur != null && horas.inicio) html += '<span class="chip chip-hora">' + esc(janela(horas.inicio, dur)) + '</span>';
+        else html += '<span class="chip chip-hora">' + esc(t.hora) + '</span>';
+        if (dur != null) html += '<span class="chip chip-ghost">' + esc(S.fmtDur(dur)) + '</span>';
+        else if (horas && t.tipo !== "pausa") html += '<span class="chip chip-ghost">início ' + horas.inicio + '</span>';
         html += '<span class="chip chip-ghost">' + feitos + '/' + t.atividades.length + '</span></div>';
         html += '</header>';
 
@@ -198,6 +229,15 @@
   }
 
   function dd(s) { var p = s.split("-"); return p[2] + "/" + p[1]; }
+
+  /* "07:00" + 180min -> "07:00–10:00" */
+  function janela(inicio, min) {
+    var p = String(inicio).split(":");
+    var a = (+p[0]) * 60 + (+p[1] || 0);
+    var b = a + min;
+    function hhmm(x) { x = ((x % 1440) + 1440) % 1440; var h = Math.floor(x / 60), m = x % 60; return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
+    return hhmm(a) + "–" + hhmm(b);
+  }
   function esc(s) {var A=String.fromCharCode(38),L=String.fromCharCode(60),G=String.fromCharCode(62),Q=String.fromCharCode(34);var t=String(s==null?'':s);t=t.split(A).join(A+'amp;');t=t.split(L).join(A+'lt;');t=t.split(G).join(A+'gt;');t=t.split(Q).join(A+'quot;');return t; }
   function stat(t, v, s) {
     return '<div class="stat"><span class="stat-t">' + esc(t) + '</span><span class="stat-v">' + esc(v) + '</span><span class="stat-s">' + esc(s) + '</span></div>';
