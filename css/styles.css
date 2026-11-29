@@ -344,9 +344,18 @@ input[type=date]:focus,input[type=search]:focus,input[type=time]:focus,input[typ
 .cols .lista{font-size:13px}
 
 /* ---------------- campo ---------------- */
-.field{display:flex;gap:9px;align-items:center;margin-bottom:9px}
+.field{display:flex;gap:9px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
 .field label{font-size:13px;color:var(--ink-2);width:64px;flex:none}
 .field input{flex:1;min-width:0}
+/* seletores de duração (horas + minutos) */
+.field input[type=time]{flex:none;width:118px}
+.dur{display:flex;align-items:center;gap:5px;flex:1;min-width:150px}
+.dur select{
+  border:1px solid var(--line);background:var(--surface);border-radius:8px;
+  padding:7px 8px;font-size:13.5px;color:var(--ink);cursor:pointer;flex:1;min-width:0
+}
+.dur select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.dur .un{font-size:12.5px;color:var(--ink-3);flex:none}
 
 /* ---------------- responsivo ---------------- */
 @media (max-width:1000px){
